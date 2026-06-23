@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💎 Habbo Trading Manager</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    background:#0f172a;
+    color:white;
+    font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+    padding:30px;
+}
+
+.container{
+    max-width:1400px;
+    margin:auto;
+}
+
+h1{
+    margin-bottom:20px;
+}
+
+.stats{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:15px;
+    margin-bottom:25px;
+}
+
+.card{
+    background:#1e293b;
+    padding:20px;
+    border-radius:14px;
+}
+
+.card h3{
+    font-size:14px;
+    opacity:.7;
+    margin-bottom:10px;
+}
+
+.card span{
+    font-size:28px;
+    font-weight:bold;
+}
+
+.form{
+    display:grid;
+    grid-template-columns:2fr 1fr 1fr 1fr auto;
+    gap:10px;
+    margin-bottom:20px;
+}
+
+input,select{
+    background:#1e293b;
+    color:white;
+    border:none;
+    padding:12px;
+    border-radius:10px;
+}
+
+button{
+    border:none;
+    border-radius:10px;
+    padding:12px 18px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.add{
+    background:#22c55e;
+    color:white;
+}
+
+.delete{
+    background:#ef4444;
+    color:white;
+}
+
+.export{
+    background:#3b82f6;
+    color:white;
+    margin-bottom:15px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    overflow:hidden;
+}
+
+thead{
+    background:#1e293b;
+}
+
+th,td{
+    padding:14px;
+    text-align:center;
+}
+
+tbody tr:nth-child(even){
+    background:#162033;
+}
+
+.profit{
+    color:#22c55e;
+    font-weight:bold;
+}
+
+.loss{
+    color:#ef4444;
+    font-weight:bold;
+}
+
+.search{
+    width:100%;
+    margin-bottom:15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>💎 Habbo Trading Manager</h1>
+
+<div class="stats">
+<div class="card">
+<h3>Investissement</h3>
+<span id="invest">0</span>
+</div>
+
+<div class="card">
+<h3>Chiffre d'affaires</h3>
+<span id="sales">0</span>
+</div>
+
+<div class="card">
+<h3>Bénéfice total</h3>
+<span id="profit">0</span>
+</div>
+
+<div class="card">
+<h3>ROI moyen</h3>
+<span id="roi">0%</span>
+</div>
+</div>
+
+<div class="form">
+<input id="item" placeholder="Nom du rare">
+<input id="buy" type="number" placeholder="Achat">
+<input id="sell" type="number" placeholder="Vente">
+<input id="qty" type="number" value="1">
+<button class="add" onclick="addTrade()">Ajouter</button>
+</div>
+
+<input class="search" id="search" placeholder="🔍 Rechercher..." onkeyup="render()">
+
+<button class="export" onclick="exportCSV()">Exporter CSV</button>
+
+<table>
+<thead>
+<tr>
+<th>Rare</th>
+<th>Achat</th>
+<th>Vente</th>
+<th>Qté</th>
+<th>Profit</th>
+<th>ROI</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="tbody"></tbody>
+</table>
+
+</div>
+
+<script>
+
+let trades = JSON.parse(localStorage.getItem("habboTrades")) || [];
+
+function save(){
+    localStorage.setItem("habboTrades", JSON.stringify(trades));
+}
+
+function addTrade(){
+
+    const item = document.getElementById("item").value;
+    const buy = Number(document.getElementById("buy").value);
+    const sell = Number(document.getElementById("sell").value);
+    const qty = Number(document.getElementById("qty").value);
+
+    if(!item) return;
+
+    trades.push({
+        item,
+        buy,
+        sell,
+        qty
+    });
+
+    save();
+    render();
+
+    document.getElementById("item").value="";
+    document.getElementById("buy").value="";
+    document.getElementById("sell").value="";
+    document.getElementById("qty").value=1;
+}
+
+function deleteTrade(index){
+    trades.splice(index,1);
+    save();
+    render();
+}
+
+function render(){
+
+    const search = document.getElementById("search").value.toLowerCase();
+
+    const tbody = document.getElementById("tbody");
+
+    tbody.innerHTML="";
+
+    let invest=0;
+    let sales=0;
+    let profit=0;
+    let roiTotal=0;
+
+    trades.forEach((t,index)=>{
+
+        if(!t.item.toLowerCase().includes(search))
+            return;
+
+        const gain=(t.sell-t.buy)*t.qty;
+
+        const roi=t.buy>0
+            ? ((t.sell-t.buy)/t.buy)*100
+            : 0;
+
+        invest += t.buy*t.qty;
+        sales += t.sell*t.qty;
+        profit += gain;
+        roiTotal += roi;
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${t.item}</td>
+            <td>${t.buy}</td>
+            <td>${t.sell}</td>
+            <td>${t.qty}</td>
+            <td class="${gain>=0?'profit':'loss'}">${gain}</td>
+            <td>${roi.toFixed(1)}%</td>
+            <td>
+                <button class="delete"
+                onclick="deleteTrade(${index})">
+                X
+                </button>
+            </td>
+        </tr>
+        `;
+    });
+
+    document.getElementById("invest").innerText =
+        invest.toLocaleString();
+
+    document.getElementById("sales").innerText =
+        sales.toLocaleString();
+
+    document.getElementById("profit").innerText =
+        profit.toLocaleString();
+
+    document.getElementById("roi").innerText =
+        trades.length
+        ? (roiTotal/trades.length).toFixed(1)+"%"
+        : "0%";
+}
+
+function exportCSV(){
+
+    let csv =
+"Rare,Achat,Vente,Quantite,Profit\n";
+
+    trades.forEach(t=>{
+
+        csv +=
+`${t.item},${t.buy},${t.sell},${t.qty},${(t.sell-t.buy)*t.qty}\n`;
+
+    });
+
+    const blob =
+        new Blob([csv],{type:"text/csv"});
+
+    const a =
+        document.createElement("a");
+
+    a.href =
+        URL.createObjectURL(blob);
+
+    a.download =
+        "habbo_trading.csv";
+
+    a.click();
+}
+
+render();
+
+</script>
+
+</body>
+</html>
